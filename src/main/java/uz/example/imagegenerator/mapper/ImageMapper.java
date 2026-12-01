@@ -28,10 +28,4 @@ public interface ImageMapper {
     @Mapping(target = "status",    expression = "java(entity.getStatus().name())")
     @Mapping(target = "createdAt", expression = "java(entity.getCreatedAt() != null ? entity.getCreatedAt().format(FORMATTER) : null)")
     ImageDto.Response toResponse(ImageEntity entity);
-
-    // Entity ni yangilash (PUT/PATCH uchun)
-    @Mapping(target = "id",        ignore = true)
-    @Mapping(target = "createdAt", ignore = true)
-    @Mapping(target = "status",    ignore = true)
-    void updateEntity(ImageDto.Request request, @MappingTarget ImageEntity entity);
 }

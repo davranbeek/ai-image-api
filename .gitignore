@@ -1,3 +1,8 @@
 .env
 *.env
 application-local.yml
+build/
+.gradle/
+.idea/
+*.iml
+out/

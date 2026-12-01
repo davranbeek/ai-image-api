@@ -1,140 +1,112 @@
-# 🎨 AI Image Generator — Spring Boot Backend
+# 🎨 AI Image API
 
-Stability AI orqali rasm generatsiya qiluvchi to'liq Spring Boot backend loyihasi.
+Matndan rasm yaratuvchi REST API. Prompt yuborasiz — [HuggingFace Inference](https://huggingface.co/docs/inference-providers) orqali
+**FLUX.1-schnell** modeli rasm chizadi, natija PostgreSQL'ga saqlanadi va API orqali qaytariladi.
 
----
+![Java](https://img.shields.io/badge/Java-17-orange?logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.4-6DB33F?logo=springboot&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791?logo=postgresql&logoColor=white)
+![HuggingFace](https://img.shields.io/badge/HuggingFace-FLUX.1-FFD21E?logo=huggingface&logoColor=black)
 
-## 📋 Texnologiyalar
+## ✨ Imkoniyatlar
 
-| Texnologiya | Versiya | Maqsad |
-|-------------|---------|--------|
-| Java | 21 | Asosiy til |
-| Spring Boot | 3.4.x | Framework |
-| Spring Data JPA | — | Ma'lumotlar bazasi |
-| Spring WebFlux | — | HTTP Client |
-| PostgreSQL | 15+ | Ma'lumotlar bazasi |
-| MapStruct | 1.5.5 | DTO ↔ Entity mapper |
-| Lombok | — | Boilerplate kamaytirish |
-| SpringDoc OpenAPI | 2.8.3 | Swagger UI |
-| Gradle | 8.x | Build tool |
-| Stability AI API | v2beta | Rasm generatsiya |
+- Prompt bo'yicha rasm yaratish (5 xil o'lcham: `1:1`, `16:9`, `9:16`, `3:4`, `4:3`)
+- Har bir so'rov holati saqlanadi: `PENDING` → `SUCCESS` / `FAILED` (xato matni bilan)
+- Rasmni to'g'ridan-to'g'ri brauzerda ko'rish (`/view` → `image/png`)
+- Sahifalash, saralash va prompt bo'yicha qidiruv
+- Swagger UI, validatsiya va yagona xato formati
 
----
-
-## 🗂️ Loyiha strukturasi
+## 🧱 Arxitektura
 
 ```
-src/main/java/uz/example/imagegenerator/
-├── ImageGeneratorApplication.java      # Asosiy kirish nuqtasi
-│
-├── controller/
-│   └── ImageController.java            # REST API endpointlar
-│
-├── dto/
-│   └── ImageDto.java                   # Request / Response / Gemini DTOlar
-│
-├── entity/
-│   └── ImageEntity.java                # DB jadval modeli
-│
-├── mapper/
-│   └── ImageMapper.java                # MapStruct: Entity ↔ DTO
-│
-├── repository/
-│   └── ImageRepository.java            # JPA repository + custom querylar
-│
-├── service/
-│   ├── ImageService.java               # Service interface
-│   └── impl/
-│       └── ImageServiceImpl.java       # Service implementatsiya
-│
-├── client/
-│   └── StabilityAiClient.java          # Stability AI HTTP client
-│
-└── exception/
-    ├── GeminiApiException.java          # API xatosi
-    ├── ImageNotFoundException.java      # 404 xatosi
-    └── GlobalExceptionHandler.java      # Markaziy xato boshqaruvi
+Client ──► ImageController ──► ImageService ──► HuggingFaceClient ──► HF Inference API
+                                    │
+                                    └──► ImageRepository (JPA) ──► PostgreSQL
 ```
 
----
-
-## ⚙️ Sozlash
-
-### 1. API kalit olish
-
-**Stability AI:**
-1. [platform.stability.ai](https://platform.stability.ai) ga ro'yxatdan o'ting
-2. **API Keys** bo'limidan kalit oling
-3. Yangi hisoblarda **$25 bepul kredit** beriladi
-
-### 2. `application.yml` sozlash
-
-```yaml
-spring:
-  datasource:
-    url: jdbc:postgresql://localhost:5432/image_db
-    username: postgres
-    password: your_password
-  jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
-
-stabilityai:
-  api:
-    key: YOUR_STABILITY_AI_KEY       # ← shu yerga kalitni yozing
-
-server:
-  port: 8080
-```
-
-### 3. PostgreSQL ma'lumotlar bazasi yaratish
-
-```sql
-CREATE DATABASE image_db;
-```
-
----
+| Qatlam | Fayl |
+|---|---|
+| REST | `controller/ImageController.java` |
+| Biznes logika | `service/impl/ImageServiceImpl.java` |
+| Tashqi API | `client/HuggingFaceClient.java` |
+| DTO ↔ Entity | `mapper/ImageMapper.java` (MapStruct) |
+| Xatolar | `exception/GlobalExceptionHandler.java` |
 
 ## 🚀 Ishga tushirish
 
+**Talablar:** JDK 17–21, PostgreSQL, [HuggingFace token](https://huggingface.co/settings/tokens).
+
 ```bash
-# 1. Loyihani clone qiling
-git clone https://github.com/your-username/ai-image-generator.git
-cd ai-image-generator
+git clone https://github.com/davranbeek/ai-image-api.git
+cd ai-image-api
+cp .env.example .env      # HF token va DB parolini yozing
+```
 
-# 2. application.yml ni sozlang
-# (yuqoridagi ko'rsatmalar bo'yicha)
+Bazani va jadvalni yarating:
 
-# 3. Ishga tushiring
+```sql
+CREATE DATABASE nano_banana;
+
+CREATE TABLE generated_images (
+    id            BIGSERIAL PRIMARY KEY,
+    prompt        VARCHAR(1000) NOT NULL,
+    aspect_ratio  VARCHAR(10)   NOT NULL,
+    sample_count  INTEGER       NOT NULL,
+    image_data    TEXT,
+    file_path     VARCHAR(500),
+    status        VARCHAR(20)   NOT NULL,
+    error_message TEXT,
+    created_at    TIMESTAMP,
+    updated_at    TIMESTAMP
+);
+```
+
+> Yoki `.env` ga `DDL_AUTO=update` qo'shing — jadval avtomatik yaratiladi.
+
+```bash
 ./gradlew bootRun
 ```
 
-Server `http://localhost:8080` da ishga tushadi.
+- API: `http://localhost:9091`
+- Swagger UI: `http://localhost:9091/swagger-ui/index.html`
 
-Swagger UI: **http://localhost:8080/swagger-ui/index.html**
+### Muhit o'zgaruvchilari
 
----
+| O'zgaruvchi | Majburiy | Default |
+|---|---|---|
+| `HF` | ✅ | — |
+| `DB_PASSWORD` | ✅ | — |
+| `DB_URL` | | `jdbc:postgresql://localhost:5432/nano_banana` |
+| `DB_USERNAME` | | `postgres` |
+| `HF_MODEL` | | `black-forest-labs/FLUX.1-schnell` |
+| `PORT` | | `9091` |
+| `DDL_AUTO` | | `none` |
+| `SHOW_SQL` | | `false` |
 
-## 📡 API Endpointlar
+## 📡 API
 
-### Rasm yaratish
-```http
-POST /api/v1/images/generate
-Content-Type: application/json
+| Metod | Endpoint | Tavsif |
+|---|---|---|
+| `POST` | `/api/v1/images/generate` | Rasm yaratish |
+| `GET` | `/api/v1/images/{id}` | Bitta yozuv |
+| `GET` | `/api/v1/images/{id}/view` | Rasmning o'zi (PNG) |
+| `GET` | `/api/v1/images?page=0&size=10&sort=createdAt,desc` | Hammasi, sahifalab |
+| `GET` | `/api/v1/images/search?keyword=sunset` | Prompt bo'yicha qidiruv |
+| `GET` | `/api/v1/images/recent` | So'nggi 10 ta muvaffaqiyatli rasm |
+| `DELETE` | `/api/v1/images/{id}` | O'chirish |
 
-{
-  "prompt": "A beautiful sunset over mountains, cinematic, 8k",
-  "sampleCount": 1,
-  "aspectRatio": "16:9"
-}
+**Misol:**
+
+```bash
+curl -X POST http://localhost:9091/api/v1/images/generate \
+  -H "Content-Type: application/json" \
+  -d '{"prompt": "A lone astronaut on Mars, cinematic, 8k", "aspectRatio": "16:9"}'
 ```
 
-**Javob:**
 ```json
 {
   "id": 1,
-  "prompt": "A beautiful sunset over mountains, cinematic, 8k",
+  "prompt": "A lone astronaut on Mars, cinematic, 8k",
   "aspectRatio": "16:9",
   "sampleCount": 1,
   "imageData": "iVBORw0KGgo...",
@@ -143,125 +115,24 @@ Content-Type: application/json
 }
 ```
 
----
+Keyin rasmni brauzerda oching: `http://localhost:9091/api/v1/images/1/view`
 
-### Barcha rasmlar (sahifalash bilan)
-```http
-GET /api/v1/images?page=0&size=10&sort=createdAt,desc
+### Xato kodlari
+
+| Kod | Sabab |
+|---|---|
+| `400` | Validatsiya xatosi (`fieldErrors` ichida tafsilot) |
+| `401` | HuggingFace token noto'g'ri |
+| `404` | Rasm topilmadi yoki yaratilmagan |
+| `503` | Model yuklanmoqda — 20 soniyadan keyin qayta urining |
+| `504` | HuggingFace 120 soniyada javob bermadi |
+
+## 🧪 Testlar
+
+```bash
+./gradlew test
 ```
-
-### ID bo'yicha olish
-```http
-GET /api/v1/images/{id}
-```
-
-### Prompt bo'yicha qidirish
-```http
-GET /api/v1/images/search?keyword=sunset&page=0&size=10
-```
-
-### So'nggi 10 ta muvaffaqiyatli rasm
-```http
-GET /api/v1/images/recent
-```
-
-### O'chirish
-```http
-DELETE /api/v1/images/{id}
-```
-
----
-
-## 📐 AspectRatio qiymatlari
-
-| Qiymat | O'lcham | Foydalanish |
-|--------|---------|-------------|
-| `1:1` | Kvadrat | Instagram post |
-| `16:9` | Keng ekran | YouTube thumbnail |
-| `9:16` | Vertikal | Instagram Reels, TikTok |
-| `3:4` | Portret | Pinterest |
-| `4:3` | Standart | Eski monitor |
-
----
-
-## 🗃️ Ma'lumotlar bazasi jadvali
-
-```sql
-CREATE TABLE generated_images (
-    id            BIGSERIAL PRIMARY KEY,
-    prompt        VARCHAR(1000) NOT NULL,
-    aspect_ratio  VARCHAR(10)   NOT NULL,
-    sample_count  INTEGER       NOT NULL,
-    image_data    TEXT,
-    file_path     VARCHAR(500),
-    status        VARCHAR(20)   NOT NULL,  -- PENDING | SUCCESS | FAILED
-    error_message TEXT,
-    created_at    TIMESTAMP,
-    updated_at    TIMESTAMP
-);
-```
-
-> `ddl-auto: update` yoqilgan bo'lsa jadval avtomatik yaratiladi.
-
----
-
-## Exeptions
-
-| HTTP Kod | Sabab | Yechim |
-|----------|-------|--------|
-| `400` | Validation xatosi | Request body ni tekshiring |
-| `401` | API kalit noto'g'ri | Stability AI kalitini yangilang |
-| `402` | Kredit tugagan | Hisobni to'ldiring |
-| `404` | Rasm topilmadi | ID ni tekshiring |
-| `429` | Limit oshdi | Biroz kuting |
-| `500` | Server xatosi | Loglarni tekshiring |
-
----
-
-## 📝 Prompt yozish bo'yicha maslahatlar
-
-Yaxshi natija uchun promptni **inglizcha**, batafsil yozing:
-
-```
-# Yaxshi prompt namunasi
-"A lone astronaut standing on Mars, red desert landscape, 
-dramatic lighting, cinematic, ultra realistic, 8k, 
-detailed textures, volumetric fog"
-
-# Yomon prompt
-"astronaut mars"
-```
-
-**Tavsiya etiladigan kalit so'zlar:**
-- Sifat: `cinematic`, `ultra realistic`, `highly detailed`, `8k`, `4k`
-- Uslub: `oil painting`, `digital art`, `watercolor`, `photorealistic`
-- Yorug'lik: `dramatic lighting`, `golden hour`, `soft light`
-
----
-
-## 🔧 Muammolar va yechimlar
-
-**"Model yuklanmoqda" (503 xato)**
-> Stability AI serverlari band. 10-20 soniya kuting va qayta urinib ko'ring.
-
-**"API kalit noto'g'ri" (401 xato)**
-> `application.yml` dagi `stabilityai.api.key` ni tekshiring.
-
-**PostgreSQL ulanmaydi**
-> `spring.datasource.url`, `username`, `password` ni tekshiring. `image_db` bazasi yaratilganiga ishonch hosil qiling.
-
-**Port band**
-> `server.port: 8081` ga o'zgartiring.
-
----
-
-## 👨‍💻 Muallif
-
-**Davronbek Sharipov**
-- Email: davronsharipov265@email.com
-
----
 
 ## 📄 Litsenziya
 
-MIT License — bepul foydalanishingiz mumkin.
+MIT

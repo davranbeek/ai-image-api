@@ -1,52 +1,45 @@
 package uz.example.imagegenerator.client;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import uz.example.imagegenerator.exception.GeminiApiException;
+import uz.example.imagegenerator.exception.ImageApiException;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.*;
+import java.time.Duration;
 import java.util.*;
 
 @Slf4j
 @Component
 public class HuggingFaceClient {
 
+  private static final Duration TIMEOUT = Duration.ofSeconds(120);
+
   private final String apiKey;
   private final String model;
+  private final ObjectMapper objectMapper;
   private final HttpClient httpClient;
 
   public HuggingFaceClient(
       @Value("${huggingface.api.key}") String apiKey,
-      @Value("${huggingface.api.model:stabilityai/stable-diffusion-xl-base-1.0}") String model) {
-    this.apiKey     = apiKey;
-    this.model      = model;
-    this.httpClient = HttpClient.newHttpClient();
+      @Value("${huggingface.api.model:stabilityai/stable-diffusion-xl-base-1.0}") String model,
+      ObjectMapper objectMapper) {
+    this.apiKey       = apiKey;
+    this.model        = model;
+    this.objectMapper = objectMapper;
+    this.httpClient   = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     log.info("HuggingFaceClient tayyor | model: {}", model);
   }
 
   public List<String> generateImages(String prompt, int sampleCount, String aspectRatio) {
 
-    String url =
-        "https://router.huggingface.co/hf-inference/models/" + model;
-
+    String url = "https://router.huggingface.co/hf-inference/models/" + model;
     log.info("URL: {} | prompt='{}'", url, prompt);
 
-    int[] dim  = resolveDimensions(aspectRatio);
-    String body = """
-            {
-              "inputs": "%s",
-              "parameters": {
-                "width": %d,
-                "height": %d,
-                "num_inference_steps": 30,
-                "guidance_scale": 7.5,
-                "negative_prompt": "blurry, low quality, ugly"
-              }
-            }
-            """.formatted(prompt.replace("\"", "\\\""), dim[0], dim[1]);
-
+    String body = buildBody(prompt, aspectRatio);
     List<String> results = new ArrayList<>();
 
     for (int i = 0; i < sampleCount; i++) {
@@ -54,6 +47,7 @@ public class HuggingFaceClient {
       try {
         HttpRequest request = HttpRequest.newBuilder()
             .uri(URI.create(url))
+            .timeout(TIMEOUT)
             .header("Authorization", "Bearer " + apiKey)
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -65,13 +59,13 @@ public class HuggingFaceClient {
         log.info("HTTP status: {}", response.statusCode());
 
         if (response.statusCode() == 503) {
-          throw new GeminiApiException("Model yuklanmoqda, 20 soniya kuting", 503);
+          throw new ImageApiException("Model yuklanmoqda, 20 soniya kuting", 503);
         }
         if (response.statusCode() == 401) {
-          throw new GeminiApiException("HF token noto'g'ri", 401);
+          throw new ImageApiException("HF token noto'g'ri", 401);
         }
         if (response.statusCode() != 200) {
-          throw new GeminiApiException(
+          throw new ImageApiException(
               "Xato [" + response.statusCode() + "]: " + new String(response.body()),
               response.statusCode());
         }
@@ -79,13 +73,32 @@ public class HuggingFaceClient {
         results.add(Base64.getEncoder().encodeToString(response.body()));
         log.info("Rasm {}/{} tayyor ({} KB)", i + 1, sampleCount, response.body().length / 1024);
 
-      } catch (GeminiApiException e) {
-        throw e;
-      } catch (Exception e) {
-        throw new GeminiApiException("Tarmoq xatosi: " + e.getMessage());
+      } catch (HttpTimeoutException e) {
+        throw new ImageApiException("HuggingFace javob bermadi (timeout)", 504);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        throw new ImageApiException("So'rov to'xtatildi");
+      } catch (IOException e) {
+        throw new ImageApiException("Tarmoq xatosi: " + e.getMessage());
       }
     }
     return results;
+  }
+
+  // Jackson escapes quotes, backslashes and newlines in the prompt
+  String buildBody(String prompt, String aspectRatio) {
+    int[] dim = resolveDimensions(aspectRatio);
+    Map<String, Object> parameters = Map.of(
+        "width", dim[0],
+        "height", dim[1],
+        "num_inference_steps", 30,
+        "guidance_scale", 7.5,
+        "negative_prompt", "blurry, low quality, ugly");
+    try {
+      return objectMapper.writeValueAsString(Map.of("inputs", prompt, "parameters", parameters));
+    } catch (IOException e) {
+      throw new ImageApiException("So'rovni tayyorlab bo'lmadi: " + e.getMessage());
+    }
   }
 
   private int[] resolveDimensions(String aspectRatio) {

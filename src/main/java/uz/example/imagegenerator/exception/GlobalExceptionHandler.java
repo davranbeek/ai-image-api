@@ -48,17 +48,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
 
-    // ─── Gemini API xatosi ────────────────────────
-    @ExceptionHandler(GeminiApiException.class)
-    public ResponseEntity<ErrorResponse> handleGeminiApiException(GeminiApiException ex) {
+    // ─── Image API xatosi ────────────────────────
+    @ExceptionHandler(ImageApiException.class)
+    public ResponseEntity<ErrorResponse> handleImageApiException(ImageApiException ex) {
         ErrorResponse response = ErrorResponse.builder()
                 .status(ex.getStatusCode())
-                .error("Gemini API Error")
+                .error("Image API Error")
                 .message(ex.getMessage())
                 .timestamp(LocalDateTime.now())
                 .build();
 
-        log.error("Gemini API xatosi [{}]: {}", ex.getStatusCode(), ex.getMessage());
+        log.error("Image API xatosi [{}]: {}", ex.getStatusCode(), ex.getMessage());
         return ResponseEntity.status(ex.getStatusCode()).body(response);
     }
 

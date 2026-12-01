@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import uz.example.imagegenerator.client.HuggingFaceClient;
 import uz.example.imagegenerator.dto.ImageDto;
@@ -27,8 +28,10 @@ public class ImageServiceImpl implements ImageService {
     private final ImageMapper imageMapper;
     private final HuggingFaceClient huggingFaceClient;
 
+    // No surrounding transaction: each save() commits on its own, so the FAILED status
+    // survives the rethrow and no DB connection is held during the slow HTTP call.
     @Override
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public ImageDto.Response generateAndSave(ImageDto.Request request) {
         log.info("Rasm generatsiya boshlandi: prompt='{}'", request.getPrompt());
 
@@ -103,6 +106,9 @@ public class ImageServiceImpl implements ImageService {
         ImageEntity entity = imageRepository.findById(id)
             .orElseThrow(() -> new ImageNotFoundException(id));
 
+        if (entity.getImageData() == null) {
+            throw new ImageNotFoundException(id); // FAILED / PENDING: nothing to show
+        }
         return Base64.getDecoder().decode(entity.getImageData());
     }
 }

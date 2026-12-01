@@ -9,7 +9,7 @@ import java.util.List;
 public interface ImageService {
 
     /**
-     * Gemini orqali yangi rasm generatsiya qiladi va DB ga saqlaydi
+     * HuggingFace orqali yangi rasm generatsiya qiladi va DB ga saqlaydi
      */
     ImageDto.Response generateAndSave(ImageDto.Request request);
 

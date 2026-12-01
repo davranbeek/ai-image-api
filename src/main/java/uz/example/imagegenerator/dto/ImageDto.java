@@ -46,41 +46,4 @@ public class ImageDto {
         private String errorMessage;
         private String createdAt;
     }
-
-    // ─── Gemini API ichki DTO ─────────────────────
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Builder
-    public static class GeminiRequest {
-        private java.util.List<Instance> instances;
-        private Parameters parameters;
-
-        @Getter @Setter @NoArgsConstructor @AllArgsConstructor
-        public static class Instance {
-            private String prompt;
-        }
-
-        @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-        public static class Parameters {
-            private Integer sampleCount;
-            private String aspectRatio;
-            private String personGeneration;
-        }
-    }
-
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class GeminiResponse {
-        private java.util.List<Prediction> predictions;
-
-        @Getter @Setter @NoArgsConstructor @AllArgsConstructor
-        public static class Prediction {
-            private String bytesBase64Encoded;
-            private String mimeType;
-        }
-    }
 }
